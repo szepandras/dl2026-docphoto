@@ -25,7 +25,28 @@ import torch.nn as nn
 class MLP(nn.Module):
     def __init__(self, in_dim: int, hidden: list[int], dropout: float = 0.3, prior: float = 0.5):
         super().__init__()
-        raise NotImplementedError("TASK 2: build the layers")
+        layers = []
+        curr_dim = in_dim
+        
+        for h in hidden:
+            layers.append(nn.Linear(curr_dim, h))
+            layers.append(nn.ReLU())
+            layers.append(nn.Dropout(dropout))
+            curr_dim = h
+            
+        self.backbone = nn.Sequential(*layers)
+        
+        self.head = nn.Linear(curr_dim, 1)
+        
+        p = max(min(prior, 0.999), 0.001) 
+        
+        init_bias = torch.log(torch.tensor(p / (1.0 - p)))
+        nn.init.constant_(self.head.bias, init_bias.item())
+        nn.init.zeros_(self.head.weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        raise NotImplementedError("TASK 2: one number in [0, 1] per row, shape (batch,)")
+        x = self.backbone(x)
+        x = self.head(x)
+        x = torch.sigmoid(x)
+        
+        return x.squeeze(dim=-1)
